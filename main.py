@@ -1,8 +1,9 @@
-from login import login1
-username = str(input("Masukkan username: "))
-password = str(input("Masukkan password: "))
+from admin import main as main_admin
 
-if login1(username, password):
-    print("Login berhasil!")
-else:
-    print("Login gagal! Username atau password salah.")
+
+def main():
+    main_admin()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,8 +1,9 @@
-
 # ==========================================
 # SISTEM ADMINISTRASI BIMBEL QTA
 # MODUL TUTOR
 # ==========================================
+
+import penyimpanan as db
 
 # DATA TUTOR
 data_tutor = [
@@ -15,7 +16,7 @@ data_tutor = [
 
 # DATA SISWA
 data_siswa = [
-    {"id": "S001", "nama": "Rina",
+    {"id": "S001", "nama": "Ahmad Fauzan",
      "no_hp": "081111111111"},
 
     {"id": "S002", "nama": "Dina",
@@ -24,11 +25,11 @@ data_siswa = [
 
 # DATA JADWAL
 data_jadwal = [
-    {"id": "J001", "id_tutor": "T001",
+    {"id_jadwal": "J001", "id_tutor": "T001",
      "mapel": "Matematika", "hari": "Senin",
      "jam": "15:00"},
 
-    {"id": "J002", "id_tutor": "T002",
+    {"id_jadwal": "J002", "id_tutor": "T002",
      "mapel": "Bahasa Inggris", "hari": "Selasa",
      "jam": "16:00"}
 ]
@@ -42,6 +43,13 @@ riwayat_jadwal = [
 
 # DATA ABSENSI
 data_absensi = []
+
+# MUAT DATA DARI CSV (kalau file belum ada, data di atas jadi data awal)
+db.muat("tutor.csv", db.KOLOM_TUTOR, data_tutor)
+db.muat("siswa.csv", db.KOLOM_SISWA, data_siswa)
+db.muat("jadwal.csv", db.KOLOM_JADWAL, data_jadwal)
+db.muat("riwayat_jadwal.csv", db.KOLOM_RIWAYAT_JADWAL, riwayat_jadwal)
+db.muat("absensi.csv", db.KOLOM_ABSENSI, data_absensi)
 
 
 # ==========================================
@@ -215,6 +223,7 @@ def absensi_siswa(id_tutor):
     }
 
     data_absensi.append(absensi_baru)
+    db.simpan("absensi.csv", db.KOLOM_ABSENSI, data_absensi)
 
     print("Absensi siswa berhasil dicatat!")
 
@@ -276,6 +285,7 @@ def absensi_tutor(id_tutor):
     }
 
     data_absensi.append(absensi_baru)
+    db.simpan("absensi.csv", db.KOLOM_ABSENSI, data_absensi)
 
     print("Absensi tutor berhasil dicatat!")
 
@@ -381,8 +391,5 @@ def menu_tutor():
             print("Pilihan tidak valid!")
 
 
-# ==========================================
-# MENJALANKAN PROGRAM
-# ==========================================
-
-menu_tutor()
+if __name__ == "__main__":
+    menu_tutor()

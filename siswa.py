@@ -132,16 +132,13 @@ def menu_siswa():
             print("\nPilihan tidak valid! Silakan pilih kembali.")
 
 
-# ==================================
-# PROGRAM UTAMA
-# ==================================
+if __name__ == "__main__":
+    print("================================")
+    print(" LEARNING MANAGEMENT SYSTEM")
+    print("          BIMBEL QTA")
+    print("================================")
 
-print("================================")
-print(" LEARNING MANAGEMENT SYSTEM")
-print("          BIMBEL QTA")
-print("================================")
-
-if login():
-    menu_siswa()
-else:
-    print("\nSilakan jalankan program kembali.")
+    if login():
+        menu_siswa()
+    else:
+        print("\nSilakan jalankan program kembali.")
