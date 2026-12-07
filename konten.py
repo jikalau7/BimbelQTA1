@@ -257,6 +257,18 @@ def tandai_siap(id_paket):
     print(f"Ditandai siap. Akan dipublikasikan otomatis pada {util.tampil_waktu(p['waktu_buka'])}.")
 
 
+def tutup_sekarang(id_paket):
+    paket, i = ambil_paket(id_paket)
+    if paket.at[i, "jenis"] != "tryout" or paket.at[i, "status"] != "terbit":
+        print("Hanya tryout berstatus terbit yang dapat ditutup.")
+        return
+    print("Siswa tidak dapat memulai subtes baru. Subtes yang sedang berjalan "
+          "tetap selesai pada waktunya.")
+    if util.konfirmasi("Tutup tryout sekarang?"):
+        ganti_status(id_paket, "ditutup", waktu_tutup=sekarang())
+        print("Tryout ditutup.")
+
+
 def batalkan_siap(id_paket):
     paket, i = ambil_paket(id_paket)
     if paket.at[i, "status"] != "siap":
@@ -595,7 +607,10 @@ def detail(id_paket, id_pengguna, peran):
         if p["jenis"] == "tryout":
             print("4. Tandai siap (publikasi otomatis saat waktu buka)")
             print("5. Batalkan siap (kembali ke draf)")
-        print("6. Arsipkan\n0. Kembali ke daftar")
+        print("6. Arsipkan")
+        if p["jenis"] == "tryout":
+            print("7. Tutup tryout sekarang")
+        print("0. Kembali ke daftar")
         pilihan = input("Pilih menu: ").strip()
 
         if pilihan == "0":
@@ -615,6 +630,8 @@ def detail(id_paket, id_pengguna, peran):
             batalkan_siap(id_paket)
         elif pilihan == "6":
             arsipkan(id_paket)
+        elif pilihan == "7" and p["jenis"] == "tryout":
+            tutup_sekarang(id_paket)
         else:
             print("Pilihan tidak valid!")
 

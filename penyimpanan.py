@@ -26,7 +26,7 @@ KOLOM_SOAL = ["id_soal", "id_paket", "id_subtes", "urutan", "tipe", "isi",
               "gambar", "opsi", "kunci", "poin", "pembahasan", "tautan_video"]
 KOLOM_PENGERJAAN = ["id_pengerjaan", "id_paket", "id_subtes", "id_siswa",
                     "percobaan_ke", "status", "jawaban", "tanda_ragu", "skor",
-                    "waktu_mulai", "waktu_selesai"]
+                    "waktu_mulai", "waktu_selesai", "selesai_otomatis"]
 KOLOM_SESI = ["id_sesi", "id_pembuat", "mata_pelajaran", "topik",
               "durasi_pertemuan", "kelas_target", "kode", "kedaluwarsa",
               "status", "dibuat"]

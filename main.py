@@ -3,6 +3,8 @@
 # ==========================================
 
 import admin
+import menu_siswa
+import menu_tutor
 import pengguna
 import profil
 
@@ -44,8 +46,10 @@ def main():
 
     if baris["peran"] == "admin":
         admin.menu_admin(baris["id"], baris["nama"])
+    elif baris["peran"] == "tutor":
+        menu_tutor.menu_tutor(baris["id"], baris["nama"])
     else:
-        print(f"Menu {baris['peran']} belum tersedia.")
+        menu_siswa.menu_siswa(baris["id"], baris["nama"])
 
 
 if __name__ == "__main__":
