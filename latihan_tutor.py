@@ -1,12 +1,3 @@
-"""
-Fitur Latihan untuk Tutor - LMS Bimbel QTA
-Dibuat sederhana untuk pemula (Python + pandas + CLI)
-
-Cara menjalankan:
-    pip install pandas
-    python latihan_tutor.py
-"""
-
 import os
 from datetime import datetime
 
