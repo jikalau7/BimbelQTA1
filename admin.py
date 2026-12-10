@@ -1,561 +1,334 @@
+# ==========================================
+# MODUL ADMIN
+# Dashboard, kelola pengguna, kenaikan kelas, tryout, latihan, hasil,
+# absensi, vocabulary, dan profil.
+# ==========================================
+
+from datetime import datetime, timedelta
+
+import absensi
+import konten
+import kosakata
 import penyimpanan as db
-from login import login1
-from siswa import akun_siswa
-from tutor import data_absensi, data_jadwal, data_siswa, data_tutor
+import pengguna
+import profil
+import rekap
+from util import input_kelas, input_wajib
 
-# Data admin (dimuat dari data/admin.csv)
-data_admin = []
-db.muat("admin.csv", db.KOLOM_ADMIN, data_admin)
-
-
-# Fungsi simpan ke CSV (dipanggil setelah tambah/ubah/hapus)
-def simpan_admin():
-    db.simpan("admin.csv", db.KOLOM_ADMIN, data_admin)
+KOLOM_TAMPIL = ["id", "nama", "username", "email", "no_hp", "kelas", "status"]
 
 
-def simpan_siswa():
-    db.simpan("siswa.csv", db.KOLOM_SISWA, data_siswa)
-    db.simpan_akun("akun_siswa.csv", db.KOLOM_AKUN_SISWA, akun_siswa)
+def tampilkan(df):
+    if df.empty:
+        print("Data tidak ditemukan.")
+    else:
+        print(df[KOLOM_TAMPIL].to_string(index=False))
 
 
-def simpan_tutor():
-    db.simpan("tutor.csv", db.KOLOM_TUTOR, data_tutor)
+# ==========================================
+# 1. DASHBOARD (F-02)
+# ==========================================
+
+def dashboard():
+    df = pengguna.muat()
+    siswa = df[df["peran"] == "siswa"]
+    paket = konten.muat_paket()
+    soal = konten.muat_soal()
+    sesi = absensi.muat_sesi()
+    pg = rekap.muat_pengerjaan()
+
+    print("\n===== DASHBOARD ADMIN =====")
+    print("Siswa aktif    :", (siswa["status"] == "aktif").sum())
+    print("Siswa nonaktif :", (siswa["status"] == "nonaktif").sum())
+    print("Alumni         :", (siswa["status"] == "alumni").sum())
+    print("Tutor aktif    :", ((df["peran"] == "tutor") & (df["status"] == "aktif")).sum())
+    print("Admin aktif    :", ((df["peran"] == "admin") & (df["status"] == "aktif")).sum())
+
+    tryout = paket[paket["jenis"] == "tryout"]
+    latihan = paket[paket["jenis"] == "latihan"]
+    print(f"\nTryout         : {len(tryout)} (terbit {(tryout['status'] == 'terbit').sum()}, "
+          f"draf {(tryout['status'] == 'draf').sum()}) | "
+          f"{konten.muat_subtes()['id_paket'].isin(tryout['id_paket']).sum()} subtes | "
+          f"{soal['id_paket'].isin(tryout['id_paket']).sum()} soal")
+    print(f"Latihan        : {len(latihan)} | {soal['id_paket'].isin(latihan['id_paket']).sum()} soal")
+    hari_ini = datetime.now().strftime("%Y-%m-%d")
+    print(f"Sesi absensi   : {len(sesi)} ({sesi['dibuat'].str.startswith(hari_ini).sum()} hari ini)")
+
+    selesai = pg[pg["status"] == "selesai"]
+    batas = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d %H:%M")
+    unik = ["id_paket", "id_siswa", "percobaan_ke"]
+    print("Pengerjaan 30 hari:", len(selesai[selesai["waktu_selesai"] >= batas].drop_duplicates(unik)),
+          "(tryout + latihan)")
+
+    aktif = siswa[siswa["status"] == "aktif"]
+    if not aktif.empty:
+        print("\nSiswa aktif per kelas:")
+        per_kelas = aktif["kelas"].astype(int).value_counts().sort_index()
+        for kelas, jumlah in per_kelas.items():
+            print(f"  Kelas {kelas:<2} : {jumlah}")
+
+    if not selesai.empty:
+        terbaru = (selesai.groupby(unik)
+                   .agg(skor=("skor", "mean"), waktu=("waktu_selesai", "max"))
+                   .reset_index().sort_values("waktu", ascending=False).head(5)
+                   .merge(paket[["id_paket", "judul"]], on="id_paket", how="left")
+                   .merge(df[["id", "nama"]], left_on="id_siswa", right_on="id", how="left"))
+        print("\nPengerjaan terbaru:")
+        for _, r in terbaru.iterrows():
+            print(f"  {r['nama']} | {r['judul']} | skor {r['skor']:.1f} | {r['waktu']}")
+
+    if not siswa.empty:
+        print("\nSiswa terbaru:")
+        for _, r in siswa.tail(5).iloc[::-1].iterrows():
+            print(f"  {r['nama']} | Kelas {r['kelas']} | {r['status']}")
 
 
-# Fungsi untuk input yang wajib diisi
-def input_wajib(pesan):
-    while True:
-        nilai = input(pesan).strip()
+# ==========================================
+# 2. KELOLA PENGGUNA (F-03)
+# ==========================================
+
+def tambah(peran):
+    print(f"\n=== TAMBAH {peran.upper()} ===")
+    df = pengguna.muat()
+
+    nama = input_wajib("Nama lengkap : ")
+    username = input_wajib("Username     : ")
+    if pengguna.username_dipakai(df, username):
+        print("Username sudah digunakan!")
+        return
+    email = input("Email (boleh kosong): ").strip()
+    no_hp = input("No HP (boleh kosong): ").strip()
+    kelas = input_kelas("Kelas (4-12)  : ") if peran == "siswa" else ""
+
+    sandi = pengguna.password_sementara()
+    id_pengguna = pengguna.id_baru(df, peran)
+    df = pengguna.tambah_baris(df, {
+        "id": id_pengguna, "nama": nama, "username": username,
+        "email": email, "no_hp": no_hp, "peran": peran, "kelas": kelas,
+        "status": "aktif", "kata_sandi": pengguna.hash_password(sandi),
+        "wajib_ganti": "ya"})
+    pengguna.simpan(df)
+
+    print(f"\n{peran.capitalize()} berhasil ditambahkan dengan ID {id_pengguna}.")
+    print(f"Password sementara: {sandi}")
+    print("Catat sekarang, password ini tidak akan ditampilkan lagi.")
+
+
+def lihat(peran):
+    print(f"\n=== DAFTAR {peran.upper()} ===")
+    df = pengguna.muat()
+    df = df[df["peran"] == peran]
+
+    status = input("Filter status (aktif/nonaktif/alumni, Enter = semua): ").strip().lower()
+    if status:
+        df = df[df["status"] == status]
+    if peran == "siswa":
+        kelas = input("Filter kelas (Enter = semua): ").strip()
+        if kelas:
+            df = df[df["kelas"] == kelas]
+
+    tampilkan(df)
+
+
+def cari(peran):
+    print(f"\n=== CARI {peran.upper()} ===")
+    kata = input_wajib("Masukkan ID, nama, username, atau email: ")
+    df = pengguna.muat()
+    tampilkan(pengguna.cari_kata(df[df["peran"] == peran], kata))
+
+
+def ubah(peran):
+    print(f"\n=== UBAH DATA {peran.upper()} ===")
+    id_pengguna = input_wajib("Masukkan ID: ")
+    df = pengguna.muat()
+    i = pengguna.cari_indeks(df, id_pengguna, peran)
+    if i is None:
+        print("Data tidak ditemukan!")
+        return
+
+    print("Tekan Enter jika tidak ingin mengubah data. (Peran tidak bisa diubah.)")
+    baru = {}
+    for kolom, label in [("nama", "Nama"), ("username", "Username"),
+                         ("email", "Email"), ("no_hp", "No HP")]:
+        baru[kolom] = input(f"{label} [{df.at[i, kolom]}]: ").strip()
+    if peran == "siswa":
+        baru["kelas"] = input(f"Kelas [{df.at[i, 'kelas']}]: ").strip()
+
+    if baru["username"] and pengguna.username_dipakai(df, baru["username"], id_pengguna):
+        print("Username sudah digunakan!")
+        return
+    if baru.get("kelas") and not (baru["kelas"].isdigit() and 4 <= int(baru["kelas"]) <= 12):
+        print("Kelas harus angka 4 sampai 12!")
+        return
+
+    for kolom, nilai in baru.items():
         if nilai:
-            return nilai
-        print("Input tidak boleh kosong!")
+            df.at[i, kolom] = nilai
+    pengguna.simpan(df)
+    print("Data berhasil diperbarui!")
 
 
-# Fungsi mencari admin berdasarkan ID
-def cari_admin(id_admin):
-    for admin in data_admin:
-        if admin["id"] == id_admin:
-            return admin
-    return None
-
-
-# 1. TAMBAH DATA ADMIN
-def tambah_admin():
-    print("\n=== TAMBAH DATA ADMIN ===")
-
-    id_admin = input_wajib("ID Admin: ")
-
-    if cari_admin(id_admin):
-        print("ID admin sudah digunakan!")
+def ubah_status(peran, id_admin):
+    print(f"\n=== UBAH STATUS {peran.upper()} ===")
+    id_pengguna = input_wajib("Masukkan ID: ")
+    df = pengguna.muat()
+    i = pengguna.cari_indeks(df, id_pengguna, peran)
+    if i is None:
+        print("Data tidak ditemukan!")
+        return
+    if id_pengguna == id_admin:
+        print("Anda tidak dapat mengubah status akun sendiri!")
         return
 
-    username = input_wajib("Username: ")
-
-    for admin in data_admin:
-        if admin["username"].lower() == username.lower():
-            print("Username sudah digunakan!")
-            return
-
-    admin_baru = {
-        "id": id_admin,
-        "nama": input_wajib("Nama Admin: "),
-        "username": username,
-        "jabatan": input_wajib("Jabatan: ")
-    }
-
-    data_admin.append(admin_baru)
-    print("Data admin berhasil ditambahkan!")
-
-
-# 2. LIHAT DATA ADMIN
-def lihat_admin():
-    print("\n=== DAFTAR DATA ADMIN ===")
-
-    if not data_admin:
-        print("Belum ada data admin.")
+    print(f"Status saat ini: {df.at[i, 'status']}")
+    pilihan = ["aktif", "nonaktif"] + (["alumni"] if peran == "siswa" else [])
+    status = input_wajib(f"Status baru ({'/'.join(pilihan)}): ").lower()
+    if status not in pilihan:
+        print("Status tidak valid!")
         return
 
-    for nomor, admin in enumerate(data_admin, start=1):
-        print(f"\nData Admin ke-{nomor}")
-        print("ID       :", admin["id"])
-        print("Nama     :", admin["nama"])
-        print("Username :", admin["username"])
-        print("Jabatan  :", admin["jabatan"])
+    df.at[i, "status"] = status
+    pengguna.simpan(df)
+    print("Status berhasil diubah! (Akun nonaktif/alumni tidak dapat login.)")
 
 
-# 3. UBAH DATA ADMIN
-def ubah_admin():
-    print("\n=== UBAH DATA ADMIN ===")
-
-    id_admin = input_wajib("Masukkan ID Admin: ")
-    admin = cari_admin(id_admin)
-
-    if admin is None:
-        print("Admin tidak ditemukan!")
+def reset_password(peran):
+    print(f"\n=== RESET PASSWORD {peran.upper()} ===")
+    id_pengguna = input_wajib("Masukkan ID: ")
+    df = pengguna.muat()
+    i = pengguna.cari_indeks(df, id_pengguna, peran)
+    if i is None:
+        print("Data tidak ditemukan!")
         return
 
-    print("Tekan Enter jika tidak ingin mengubah data.")
-
-    nama = input(f"Nama [{admin['nama']}]: ").strip()
-    username = input(f"Username [{admin['username']}]: ").strip()
-    jabatan = input(f"Jabatan [{admin['jabatan']}]: ").strip()
-
-    if username:
-        for data in data_admin:
-            if data["username"].lower() == username.lower() and data["id"] != id_admin:
-                print("Username sudah digunakan!")
-                return
-
-    if nama:
-        admin["nama"] = nama
-
-    if username:
-        admin["username"] = username
-
-    if jabatan:
-        admin["jabatan"] = jabatan
-
-    print("Data admin berhasil diperbarui!")
+    sandi = pengguna.password_sementara()
+    df.at[i, "kata_sandi"] = pengguna.hash_password(sandi)
+    df.at[i, "wajib_ganti"] = "ya"
+    pengguna.simpan(df)
+    print(f"Password sementara untuk {df.at[i, 'nama']}: {sandi}")
+    print("Pengguna wajib menggantinya saat login pertama.")
 
 
-# 4. HAPUS DATA ADMIN
-def hapus_admin():
-    print("\n=== HAPUS DATA ADMIN ===")
-
-    id_admin = input_wajib("Masukkan ID Admin: ")
-    admin = cari_admin(id_admin)
-
-    if admin is None:
-        print("Admin tidak ditemukan!")
-        return
-
-    konfirmasi = input(
-        f"Yakin ingin menghapus {admin['nama']}? (y/n): "
-    ).lower()
-
-    if konfirmasi == "y":
-        data_admin.remove(admin)
-        print("Data admin berhasil dihapus!")
-    else:
-        print("Penghapusan dibatalkan.")
-
-
-# 5. CARI DATA ADMIN
-def cari_admin_menu():
-    print("\n=== CARI DATA ADMIN ===")
-
-    kata = input_wajib("Masukkan ID, nama, atau username: ").lower()
-
-    hasil = []
-
-    for admin in data_admin:
-        if (kata in admin["id"].lower()
-                or kata in admin["nama"].lower()
-                or kata in admin["username"].lower()):
-            hasil.append(admin)
-
-    if not hasil:
-        print("Data admin tidak ditemukan!")
-        return
-
-    for admin in hasil:
-        print("\nID       :", admin["id"])
-        print("Nama     :", admin["nama"])
-        print("Username :", admin["username"])
-        print("Jabatan  :", admin["jabatan"])
-
-
-# FUNGSI KELOLA SISWA
-def cari_siswa(id_siswa):
-    for siswa in data_siswa:
-        if siswa["id"] == id_siswa:
-            return siswa
-    return None
-
-
-def akun_siswa_berdasarkan_id(id_siswa):
-    for akun in akun_siswa.values():
-        if akun["id"] == id_siswa:
-            return akun
-    return None
-
-
-def username_tersedia(username, akun_lama=None):
-    return all(
-        nama.lower() != username.lower()
-        for nama, akun in akun_siswa.items()
-        if akun is not akun_lama
-    )
-
-
-def tambah_siswa():
-    print("\n=== TAMBAH DATA SISWA ===")
-    id_siswa = input_wajib("ID Siswa: ")
-
-    if cari_siswa(id_siswa):
-        print("ID siswa sudah digunakan!")
-        return
-
-    username = input_wajib("Username siswa: ")
-    if not username_tersedia(username):
-        print("Username sudah digunakan!")
-        return
-
-    siswa_baru = {
-        "id": id_siswa,
-        "nama": input_wajib("Nama Siswa: "),
-        "no_hp": input_wajib("No HP: ")
-    }
-    password = input_wajib("Password siswa: ")
-
-    data_siswa.append(siswa_baru)
-    akun_siswa[username] = {
-        "username": username,
-        "password": password,
-        "nama": siswa_baru["nama"],
-        "id": id_siswa
-    }
-    print("Data siswa berhasil ditambahkan!")
-
-
-def lihat_siswa():
-    print("\n=== DAFTAR DATA SISWA ===")
-    if not data_siswa:
-        print("Belum ada data siswa.")
-        return
-
-    for nomor, siswa in enumerate(data_siswa, start=1):
-        akun = akun_siswa_berdasarkan_id(siswa["id"])
-        print(f"\nData Siswa ke-{nomor}")
-        print("ID       :", siswa["id"])
-        print("Nama     :", siswa["nama"])
-        print("No HP    :", siswa["no_hp"])
-        print("Username :", akun["username"] if akun else "-")
-
-
-def ubah_siswa():
-    print("\n=== UBAH DATA SISWA ===")
-    id_siswa = input_wajib("Masukkan ID Siswa: ")
-    siswa = cari_siswa(id_siswa)
-    if siswa is None:
-        print("Siswa tidak ditemukan!")
-        return
-
-    akun = akun_siswa_berdasarkan_id(id_siswa)
-    print("Tekan Enter jika tidak ingin mengubah data.")
-    nama = input(f"Nama [{siswa['nama']}]: ").strip()
-    no_hp = input(f"No HP [{siswa['no_hp']}]: ").strip()
-    username_lama = akun["username"] if akun else ""
-    username = input(f"Username [{username_lama or '-'}]: ").strip()
-    password = input("Password baru (kosongkan jika tetap): ").strip()
-
-    if username and not username_tersedia(username, akun):
-        print("Username sudah digunakan!")
-        return
-    if username and akun is None and not password:
-        print("Password wajib diisi untuk membuat akun login siswa.")
-        return
-
-    if nama:
-        siswa["nama"] = nama
-    if no_hp:
-        siswa["no_hp"] = no_hp
-
-    if akun:
-        if username and username != username_lama:
-            del akun_siswa[username_lama]
-            akun["username"] = username
-            akun_siswa[username] = akun
-        if password:
-            akun["password"] = password
-        akun["nama"] = siswa["nama"]
-    elif username:
-        akun_siswa[username] = {
-            "username": username,
-            "password": password,
-            "nama": siswa["nama"],
-            "id": id_siswa
-        }
-
-    print("Data siswa berhasil diperbarui!")
-
-
-def hapus_siswa():
-    print("\n=== HAPUS DATA SISWA ===")
-    id_siswa = input_wajib("Masukkan ID Siswa: ")
-    siswa = cari_siswa(id_siswa)
-    if siswa is None:
-        print("Siswa tidak ditemukan!")
-        return
-
-    if any(
-        absensi.get("jenis") == "Siswa"
-        and absensi.get("id_pengguna") == id_siswa
-        for absensi in data_absensi
-    ):
-        print("Siswa tidak dapat dihapus karena memiliki riwayat absensi.")
-        return
-
-    if input(f"Yakin ingin menghapus {siswa['nama']}? (y/n): ").strip().lower() == "y":
-        data_siswa.remove(siswa)
-        akun = akun_siswa_berdasarkan_id(id_siswa)
-        if akun:
-            del akun_siswa[akun["username"]]
-        print("Data siswa berhasil dihapus!")
-    else:
-        print("Penghapusan dibatalkan.")
-
-
-def cari_siswa_menu():
-    print("\n=== CARI DATA SISWA ===")
-    kata = input_wajib("Masukkan ID, nama, atau username: ").lower()
-    hasil = []
-    for siswa in data_siswa:
-        akun = akun_siswa_berdasarkan_id(siswa["id"])
-        username = akun["username"] if akun else ""
-        if (kata in siswa["id"].lower()
-                or kata in siswa["nama"].lower()
-                or kata in username.lower()):
-            hasil.append((siswa, username))
-
-    if not hasil:
-        print("Data siswa tidak ditemukan!")
-        return
-
-    for siswa, username in hasil:
-        print("\nID       :", siswa["id"])
-        print("Nama     :", siswa["nama"])
-        print("No HP    :", siswa["no_hp"])
-        print("Username :", username or "-")
-
-
-def menu_siswa_admin():
+def menu_kelola(peran, id_admin):
     while True:
-        print("\n=== KELOLA DATA SISWA ===")
-        print("1. Tambah Data Siswa")
-        print("2. Lihat Data Siswa")
-        print("3. Ubah Data Siswa")
-        print("4. Hapus Data Siswa")
-        print("5. Cari Data Siswa")
+        print(f"\n=== KELOLA {peran.upper()} ===")
+        print("1. Tambah")
+        print("2. Lihat")
+        print("3. Cari")
+        print("4. Ubah data")
+        print("5. Ubah status (aktif / nonaktif" + (" / alumni)" if peran == "siswa" else ")"))
+        print("6. Reset password")
         print("0. Kembali")
         pilihan = input("Pilih menu: ").strip()
 
         if pilihan == "1":
-            tambah_siswa()
+            tambah(peran)
         elif pilihan == "2":
-            lihat_siswa()
+            lihat(peran)
         elif pilihan == "3":
-            ubah_siswa()
+            cari(peran)
         elif pilihan == "4":
-            hapus_siswa()
+            ubah(peran)
         elif pilihan == "5":
-            cari_siswa_menu()
+            ubah_status(peran, id_admin)
+        elif pilihan == "6":
+            reset_password(peran)
         elif pilihan == "0":
             break
         else:
             print("Pilihan tidak valid!")
 
-        simpan_siswa()
 
+# ==========================================
+# 3. KENAIKAN KELAS (F-04)
+# ==========================================
 
-# FUNGSI KELOLA TUTOR
-def cari_tutor(id_tutor):
-    for tutor in data_tutor:
-        if tutor["id"] == id_tutor:
-            return tutor
-    return None
+def kenaikan_kelas():
+    print("\n===== KENAIKAN KELAS =====")
+    df = pengguna.muat()
 
+    aktif = (df["peran"] == "siswa") & (df["status"] == "aktif")
+    lulus = aktif & (df["kelas"] == "12")
+    naik = aktif & ~lulus
+    tetap = (df["peran"] == "siswa").sum() - aktif.sum()
 
-def tambah_tutor():
-    print("\n=== TAMBAH DATA TUTOR ===")
-    id_tutor = input_wajib("ID Tutor: ")
-    if cari_tutor(id_tutor):
-        print("ID tutor sudah digunakan!")
+    print("Pratinjau (belum ada data yang diubah):")
+    print("  Naik kelas :", naik.sum())
+    print("  Jadi alumni:", lulus.sum())
+    print("  Tidak berubah (nonaktif/alumni):", tetap)
+
+    if aktif.sum() == 0:
+        print("Tidak ada siswa aktif.")
         return
 
-    data_tutor.append({
-        "id": id_tutor,
-        "nama": input_wajib("Nama Tutor: "),
-        "no_hp": input_wajib("No HP: "),
-        "mapel": input_wajib("Mata Pelajaran: ")
-    })
-    print("Data tutor berhasil ditambahkan!")
+    print("\nKelas sekarang -> menjadi:")
+    per_kelas = df.loc[aktif, "kelas"].astype(int).value_counts().sort_index()
+    for kelas, jumlah in per_kelas.items():
+        tujuan = "Alumni" if kelas == 12 else f"Kelas {kelas + 1}"
+        print(f"  Kelas {kelas:<2} ({jumlah} siswa) -> {tujuan}")
 
-
-def lihat_tutor():
-    print("\n=== DAFTAR DATA TUTOR ===")
-    if not data_tutor:
-        print("Belum ada data tutor.")
+    print("\nTindakan ini mengubah semua siswa aktif sekaligus dan tidak punya tombol batalkan.")
+    if input("Ketik NAIKKAN KELAS untuk konfirmasi: ").strip() != "NAIKKAN KELAS":
+        print("Dibatalkan.")
         return
 
-    for nomor, tutor in enumerate(data_tutor, start=1):
-        print(f"\nData Tutor ke-{nomor}")
-        print("ID     :", tutor["id"])
-        print("Nama   :", tutor["nama"])
-        print("No HP  :", tutor["no_hp"])
-        print("Mapel  :", tutor["mapel"])
+    cadangan = db.buat_cadangan(pengguna.FILE)
+    df.loc[naik, "kelas"] = (df.loc[naik, "kelas"].astype(int) + 1).astype(str)
+    df.loc[lulus, "status"] = "alumni"
+    pengguna.simpan(df)
+
+    print("Kenaikan kelas berhasil!")
+    print("Cadangan data sebelum perubahan:", cadangan)
 
 
-def ubah_tutor():
-    print("\n=== UBAH DATA TUTOR ===")
-    id_tutor = input_wajib("Masukkan ID Tutor: ")
-    tutor = cari_tutor(id_tutor)
-    if tutor is None:
-        print("Tutor tidak ditemukan!")
-        return
-
-    print("Tekan Enter jika tidak ingin mengubah data.")
-    nama = input(f"Nama [{tutor['nama']}]: ").strip()
-    no_hp = input(f"No HP [{tutor['no_hp']}]: ").strip()
-    mapel = input(f"Mapel [{tutor['mapel']}]: ").strip()
-    if nama:
-        tutor["nama"] = nama
-    if no_hp:
-        tutor["no_hp"] = no_hp
-    if mapel:
-        tutor["mapel"] = mapel
-    print("Data tutor berhasil diperbarui!")
-
-
-def hapus_tutor():
-    print("\n=== HAPUS DATA TUTOR ===")
-    id_tutor = input_wajib("Masukkan ID Tutor: ")
-    tutor = cari_tutor(id_tutor)
-    if tutor is None:
-        print("Tutor tidak ditemukan!")
-        return
-
-    if any(jadwal["id_tutor"] == id_tutor for jadwal in data_jadwal):
-        print("Tutor tidak dapat dihapus karena masih memiliki jadwal mengajar.")
-        return
-
-    if input(f"Yakin ingin menghapus {tutor['nama']}? (y/n): ").strip().lower() == "y":
-        data_tutor.remove(tutor)
-        print("Data tutor berhasil dihapus!")
-    else:
-        print("Penghapusan dibatalkan.")
-
-
-def cari_tutor_menu():
-    print("\n=== CARI DATA TUTOR ===")
-    kata = input_wajib("Masukkan ID, nama, atau mapel: ").lower()
-    hasil = [
-        tutor for tutor in data_tutor
-        if kata in tutor["id"].lower()
-        or kata in tutor["nama"].lower()
-        or kata in tutor["mapel"].lower()
-    ]
-    if not hasil:
-        print("Data tutor tidak ditemukan!")
-        return
-
-    for tutor in hasil:
-        print("\nID     :", tutor["id"])
-        print("Nama   :", tutor["nama"])
-        print("No HP  :", tutor["no_hp"])
-        print("Mapel  :", tutor["mapel"])
-
-
-def menu_tutor_admin():
-    while True:
-        print("\n=== KELOLA DATA TUTOR ===")
-        print("1. Tambah Data Tutor")
-        print("2. Lihat Data Tutor")
-        print("3. Ubah Data Tutor")
-        print("4. Hapus Data Tutor")
-        print("5. Cari Data Tutor")
-        print("0. Kembali")
-        pilihan = input("Pilih menu: ").strip()
-
-        if pilihan == "1":
-            tambah_tutor()
-        elif pilihan == "2":
-            lihat_tutor()
-        elif pilihan == "3":
-            ubah_tutor()
-        elif pilihan == "4":
-            hapus_tutor()
-        elif pilihan == "5":
-            cari_tutor_menu()
-        elif pilihan == "0":
-            break
-        else:
-            print("Pilihan tidak valid!")
-
-        simpan_tutor()
-
-
+# ==========================================
 # MENU UTAMA ADMIN
-def menu_admin():
+# ==========================================
+
+def menu_admin(id_admin, nama_admin):
     while True:
         print("\n================================")
         print("          MENU ADMIN")
         print("================================")
-        print("1. Kelola Admin")
+        print("Masuk sebagai:", nama_admin)
+        print("1. Dashboard")
         print("2. Kelola Siswa")
         print("3. Kelola Tutor")
+        print("4. Kelola Admin")
+        print("5. Kenaikan Kelas")
+        print("6. Tryout")
+        print("7. Latihan Soal")
+        print("8. Hasil dan Peringkat")
+        print("9. Absensi")
+        print("10. Vocabulary")
+        print("11. Profil")
         print("0. Logout")
-
         pilihan = input("Pilih menu: ").strip()
 
         if pilihan == "1":
-            menu_kelola_admin()
+            dashboard()
         elif pilihan == "2":
-            menu_siswa_admin()
+            menu_kelola("siswa", id_admin)
         elif pilihan == "3":
-            menu_tutor_admin()
+            menu_kelola("tutor", id_admin)
+        elif pilihan == "4":
+            menu_kelola("admin", id_admin)
+        elif pilihan == "5":
+            kenaikan_kelas()
+        elif pilihan == "6":
+            konten.menu_konten("tryout", id_admin, "admin")
+        elif pilihan == "7":
+            konten.menu_konten("latihan", id_admin, "admin")
+        elif pilihan == "8":
+            rekap.menu_rekap(id_admin, "admin")
+        elif pilihan == "9":
+            absensi.menu_absensi(id_admin, "admin")
+        elif pilihan == "10":
+            kosakata.menu_kosakata()
+        elif pilihan == "11":
+            profil.menu_profil(id_admin)
         elif pilihan == "0":
             print("Berhasil logout!")
             break
         else:
             print("Pilihan tidak valid!")
-
-
-def menu_kelola_admin():
-    while True:
-        print("\n=== KELOLA DATA ADMIN ===")
-        print("1. Tambah Data Admin")
-        print("2. Lihat Data Admin")
-        print("3. Ubah Data Admin")
-        print("4. Hapus Data Admin")
-        print("5. Cari Data Admin")
-        print("0. Kembali")
-        pilihan = input("Pilih menu: ").strip()
-
-        if pilihan == "1":
-            tambah_admin()
-        elif pilihan == "2":
-            lihat_admin()
-        elif pilihan == "3":
-            ubah_admin()
-        elif pilihan == "4":
-            hapus_admin()
-        elif pilihan == "5":
-            cari_admin_menu()
-        elif pilihan == "0":
-            break
-        else:
-            print("Pilihan tidak valid!")
-
-        simpan_admin()
-
-
-# PROGRAM UTAMA
-def main():
-    print("\n================================")
-    print("        LOGIN BIMBEL QTA")
-    print("================================")
-
-    username = input("Masukkan username: ")
-    password = input("Masukkan password: ")
-
-    if login1(username, password):
-        print("\nLogin berhasil!")
-        menu_admin()
-
-    else:
-        print("\nLogin gagal! Username atau password salah.")
-
-
-if __name__ == "__main__":
-    main()
