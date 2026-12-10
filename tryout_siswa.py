@@ -95,7 +95,8 @@ def selesaikan_kedaluwarsa(id_siswa):
     df = muat()
     durasi = durasi_subtes()
     jumlah = 0
-    for i in df.index[(df["id_siswa"] == id_siswa) & (df["status"] == "berjalan")]:
+    tryout = (df["id_siswa"] == id_siswa) & (df["status"] == "berjalan") & (df["id_subtes"] != "")
+    for i in df.index[tryout]:     # baris latihan (id_subtes kosong) diurus latihan_siswa.py
         batas = batas_waktu(df.loc[i], durasi.get(df.at[i, "id_subtes"], "0"))
         if datetime.now() >= batas:
             selesaikan(df, i, True, batas.strftime(FORMAT_DETIK))
@@ -280,7 +281,8 @@ def mulai_subtes(paket, s, id_siswa, p):
     if paket["status"] != "terbit":
         print("Tryout ini sudah ditutup, subtes baru tidak dapat dimulai.")
         return
-    if not df[(df["id_siswa"] == id_siswa) & (df["status"] == "berjalan")].empty:
+    if not df[(df["id_siswa"] == id_siswa) & (df["status"] == "berjalan")
+              & (df["id_subtes"] != "")].empty:
         print("Anda masih punya subtes yang sedang berjalan. Selesaikan dulu sebelum memulai yang lain.")
         return
     if konten.soal_paket(paket["id_paket"], s["id_subtes"]).empty:

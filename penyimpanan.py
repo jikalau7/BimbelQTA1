@@ -19,20 +19,22 @@ KOLOM_PAKET = ["id_paket", "jenis", "judul", "deskripsi", "tanggal_pelaksanaan",
                "waktu_tutup", "percobaan_maks", "skor_dipakai",
                "boleh_pembahasan", "waktu_buka_pembahasan", "tampil_skor",
                "batas_waktu", "perilaku_timer", "umpan_balik_langsung",
-               "acak_soal"]
+               "acak_soal", "dibuat"]
 KOLOM_SUBTES = ["id_subtes", "id_paket", "nama", "durasi", "target_soal",
                 "urutan"]
 KOLOM_SOAL = ["id_soal", "id_paket", "id_subtes", "urutan", "tipe", "isi",
               "gambar", "opsi", "kunci", "poin", "pembahasan", "tautan_video"]
 KOLOM_PENGERJAAN = ["id_pengerjaan", "id_paket", "id_subtes", "id_siswa",
                     "percobaan_ke", "status", "jawaban", "tanda_ragu", "skor",
-                    "waktu_mulai", "waktu_selesai", "selesai_otomatis"]
+                    "waktu_mulai", "waktu_selesai", "selesai_otomatis",
+                    "diperiksa", "waktu_jeda"]
 KOLOM_SESI = ["id_sesi", "id_pembuat", "mata_pelajaran", "topik",
               "durasi_pertemuan", "kelas_target", "kode", "kedaluwarsa",
               "status", "dibuat"]
 KOLOM_KEHADIRAN = ["id_kehadiran", "id_sesi", "id_siswa", "waktu_hadir",
                    "perangkat"]
 KOLOM_KOSAKATA = ["id_kata", "bahasa", "kata", "sinonim", "antonim"]
+KOLOM_SKOR_GAME = ["id_skor", "id_siswa", "bahasa", "skor", "waktu_main"]
 
 
 def _path(nama_file):
@@ -47,8 +49,13 @@ def muat(nama_file, kolom):
         return pd.DataFrame(columns=kolom)
     # dtype=str: supaya no_hp "0812..." tidak kehilangan angka 0 di depan
     # keep_default_na=False: sel kosong tetap "" (bukan NaN)
-    return pd.read_csv(path, dtype=str, keep_default_na=False,
-                       encoding="utf-8-sig")
+    df = pd.read_csv(path, dtype=str, keep_default_na=False,
+                     encoding="utf-8-sig")
+    # CSV lama mungkin belum punya kolom baru: lengkapi dengan nilai kosong
+    for k in kolom:
+        if k not in df.columns:
+            df[k] = ""
+    return df
 
 
 def simpan(nama_file, df):

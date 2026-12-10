@@ -157,7 +157,8 @@ def buat(jenis, id_pengguna, peran):
     baris = {k: "" for k in db.KOLOM_PAKET}
     baris.update(h)
     baris.update({"id_paket": db.id_berikut(paket, "id_paket", "P"),
-                  "jenis": jenis, "id_pembuat": id_pengguna, "status": "draf"})
+                  "jenis": jenis, "id_pembuat": id_pengguna, "status": "draf",
+                  "dibuat": sekarang()})
     db.simpan(F_PAKET, db.tambah_baris(paket, baris, db.KOLOM_PAKET))
     print(f"{NAMA_JENIS[jenis]} dibuat dengan ID {baris['id_paket']} (status: draf).")
     return baris["id_paket"]
