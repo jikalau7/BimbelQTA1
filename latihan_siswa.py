@@ -142,7 +142,7 @@ def kerjakan_latihan(id_pengerjaan):
             print("Nomor soal tidak ditemukan!")
             continue
         nomor, s = terpilih[0]
-        konten.pratinjau(s, nomor)
+        konten.pratinjau(s, nomor) #nampiin soal sama pilihan jawabannya
         baru = ts.tanya_jawaban(s, jawaban.get(s["id_soal"]))
 
         if baru == "":

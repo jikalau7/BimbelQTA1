@@ -1,0 +1,6 @@
+id_paket,jenis,judul,deskripsi,tanggal_pelaksanaan,id_pembuat,kelas_target,status,waktu_buka,waktu_tutup,percobaan_maks,skor_dipakai,boleh_pembahasan,waktu_buka_pembahasan,tampil_skor,batas_waktu,perilaku_timer,umpan_balik_langsung,acak_soal,dibuat
+P001,tryout,Tryout Matematika Kelas 7,Pemanasan bilangan bulat dan pecahan,2026-12-14,T001,7,terbit,2026-12-14 08:00,2026-12-31 23:59,2,tertinggi,ya,setelah_ditutup,ya,,,,,2026-12-01 09:00
+P002,latihan,Latihan Operasi Bilangan Bulat,Latihan mandiri operasi hitung bilangan bulat,,T001,7,terbit,,,,,,,,,,ya,tidak,2026-12-02 10:00
+P003,tryout,Tryout Bahasa Inggris Kelas 7,Latihan reading dan tata bahasa dasar,2026-12-14,A001,7,terbit,2026-12-14 08:00,2026-12-31 23:59,1,terakhir,ya,setelah_ditutup,ya,,,,,2026-12-03 09:00
+P004,latihan,Latihan Bahasa Inggris - Simple Present,Latihan kalimat dan kosakata simple present,,A001,7,terbit,,,,,,,,,,ya,tidak,2026-12-04 10:00
+P005,tryout,Tryout MTK,,,T002,7,draf,,,1,terakhir,ya,setelah_ditutup,ya,,,,,2026-12-14 15:47

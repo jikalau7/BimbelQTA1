@@ -127,7 +127,8 @@ def tanya_jawaban(s, lama):
     print("Jawaban Anda saat ini:", tampil_jawaban(s, lama) or "(kosong)")
 
     if s["tipe"] == "pilihan_ganda":
-        v = input(f"Jawaban ({huruf[0]}-{huruf[-1]}, Enter = tetap, - = hapus): ").strip().upper()
+        #input jawaban
+        v = input(f"Jawaban ({huruf[0]}-{huruf[-1]}, Enter = tetap, - = hapus): ").strip().upper() 
         if not v:
             return None
         if v == "-":

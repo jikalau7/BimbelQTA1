@@ -1,0 +1,8 @@
+id,nama,username,email,no_hp,peran,kelas,status,kata_sandi,wajib_ganti
+A001,Administrator Demo,admin,admin@example.test,,admin,,aktif,62db0633486359b5$73c798cbde7bb77e2f1d403b9d67ca41a8c0106daa50e902e7f9c9a3d25e2457,tidak
+T001,Rina Amalia,rina,rina@example.test,,tutor,,aktif,8a1c04abea67c6b6$16a86408b82f0d44960b41b94877ce15aed8b42d0210a9a2075666c980c61ac8,tidak
+S001,Alya Putri,alya,alya@example.test,,siswa,7,aktif,b7e6d6a4462a18e5$a4eeb4de53076b68c5506cd75f19d84d2b9805538d29d225338736f96d1c3c60,tidak
+S002,Bima Pratama,bima,bima@example.test,,siswa,7,aktif,0b4110d3d2daa8ab$5584b02609b36c22ed89e38060c60ab5589825d659a3b48c0a63855c6e547016,tidak
+S003,Citra Lestari,citra,citra@example.test,,siswa,7,aktif,5bbc4012a7e0fc00$a7d0d2c20653b4770c631f05d7df8b4990e82b31a880c6cdbe99103e335f4751,tidak
+S004,dzika,jika,,,siswa,7,aktif,1f87dcab1d1f1147$054537eda4b7c72147e75f560fbd03c698e590bea8652a632c37916035e84e82,ya
+T002,azizil,jiika,,,tutor,,aktif,3993f151da611e27$d96612823c8c8773613a256ccf872e8171b80a5743da934387a78240b7ce8bc8,tidak

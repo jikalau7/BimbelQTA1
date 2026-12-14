@@ -1,0 +1,5 @@
+id_subtes,id_paket,nama,durasi,target_soal,urutan
+SB001,P001,Bilangan Bulat,20,5,1
+SB002,P001,Pecahan dan Perbandingan,20,5,2
+SB003,P003,Bahasa Inggris,20,5,1
+SB004,P005,mtk,90,10,1
