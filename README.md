@@ -120,3 +120,14 @@ Setelah `main.main()` memanggil `menu_siswa.menu_siswa()`, aplikasi membaca kela
 Semua role kembali ke menu role masing-masing setelah menyelesaikan submenu. Memilih `0. Logout` keluar dari loop menu dan mengakhiri sesi aplikasi.
 
 > Catatan: `siswa.py` dan `tutor.py` berisi alur login/menu versi lama yang terpisah. Keduanya tidak dipanggil oleh `main.py`; alur utama aplikasi adalah yang menggunakan `menu_siswa.py` dan `menu_tutor.py`.
+
+## Kekurangan fitur saat ini
+
+Berikut batasan yang terlihat pada implementasi sekarang (aplikasi berbasis CLI dan penyimpanan CSV):
+
+| Fitur | Kekurangan |
+|---|---|
+| Tryout | Timer per subtes terus berjalan saat siswa keluar dan tidak dapat dijeda; hanya satu subtes boleh berjalan pada satu waktu; urutan soal tidak diacak; siswa tidak mendapat tampilan peringkat dan skor dapat disembunyikan oleh pengajar. |
+| Latihan soal | Jenis soal masih terbatas pada pilihan ganda, pilihan jamak, dan tabel benar/salah; tidak ada batas jumlah percobaan; siswa hanya melihat hasil/riwayat sendiri, bukan peringkat kelas. |
+| Absensi | Siswa harus mengetik kode secara manual (belum ada QR); kode berlaku 5 menit sehingga tutor perlu membuat ulang kode bila kedaluwarsa; sistem hanya mencatat kehadiran, belum mencatat status izin/sakit/tidak hadir; rekap persentase hanya menghitung sesi yang memiliki setidaknya satu catatan kehadiran, sehingga sesi tanpa kehadiran tidak masuk penyebut. |
+| Vocabulary Game | Format permainan masih satu jenis: 10 soal memilih sinonim dari dua opsi (sinonim atau antonim), tanpa variasi tingkat kesulitan atau tipe soal; perlu minimal 10 kosakata lengkap per bahasa; skor baru tersimpan setelah satu ronde selesai dan jawaban per kata tidak disimpan untuk analisis; peringkat menggunakan skor terbaik saja. |
