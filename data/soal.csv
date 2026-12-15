@@ -30,3 +30,4 @@ Q0028,P004,,3,pilihan_ganda,Choose the negative sentence.,,"[""She do not like t
 Q0029,P004,,4,pilihan_jamak,Choose all correct time expressions for routines.,,"[""every morning"", ""usually"", ""yesterday"", ""on Mondays""]","[""A"", ""B"", ""D""]",1,"Every morning, usually, and on Mondays can describe routines.",
 Q0030,P004,,5,tabel_bs,Decide whether each sentence is correct.,,"[""He goes to school."", ""They likes apples."", ""We study English.""]","[""Benar"", ""Salah"", ""Benar""]",1,He takes goes; they takes like; we takes study.,
 Q0031,P005,SB004,1,pilihan_ganda,berapa 5x5,,"[""35"", ""25"", ""15"", ""55"", ""50""]","[""B""]",1,karena 5x5 25,
+Q0032,P006,,1,pilihan_ganda,Bentuk past tense dari walk?,,"[""Walked"", ""Walking"", ""Walks"", ""Walk"", ""Wolk""]","[""A""]",1,Bentuk past tense dari walk adalah walked,

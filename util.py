@@ -18,10 +18,12 @@ def input_wajib(pesan):
         print("Input tidak boleh kosong!")
 
 
-def input_kelas(pesan):
-    """Minta kelas 4-12. Mengembalikan string, mis. '10'."""
+def input_kelas(pesan, semua=False):
+    """Minta kelas 4-12; jika semua=True, Enter memilih semua kelas."""
     while True:
         nilai = input(pesan).strip()
+        if semua and not nilai:
+            return ""
         if nilai.isdigit() and 4 <= int(nilai) <= 12:
             return nilai
         print("Kelas harus angka 4 sampai 12!")

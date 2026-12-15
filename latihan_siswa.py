@@ -28,32 +28,32 @@ import util
 TANDA = {"benar": "+", "sebagian": "~", "salah": "x", "kosong": "."}
 
 
-def sekarang():
+def sekarang(): # kembalikan waktu sekarang dalam format string detik
     return datetime.now().strftime(ts.FORMAT_DETIK)
 
 
 def batas_latihan(r, paket):
     """Batas waktu pengerjaan, atau None bila latihan tanpa batas waktu."""
-    if not paket["batas_waktu"]:
+    if not paket["batas_waktu"]: # latihan tanpa batas waktu
         return None
-    return (datetime.strptime(r["waktu_mulai"], ts.FORMAT_DETIK)
+    return (datetime.strptime(r["waktu_mulai"], ts.FORMAT_DETIK) # ditambah durasi batas waktu
             + timedelta(minutes=int(paket["batas_waktu"])))
 
 
-def selesaikan_kedaluwarsa(id_siswa):
+def selesaikan_kedaluwarsa(id_siswa): # latihan yang waktunya habis otomatis diselesaikan dan dinilai
     """Selesaikan otomatis latihan yang waktunya habis (yang sedang dijeda tidak dihitung)."""
     df = ts.muat()
     paket = konten.muat_paket().set_index("id_paket")
     jumlah = 0
     berjalan = (df["id_siswa"] == id_siswa) & (df["status"] == "berjalan") & (df["id_subtes"] == "")
-    for i in df.index[berjalan]:
-        if df.at[i, "waktu_jeda"] or df.at[i, "id_paket"] not in paket.index:
+    for i in df.index[berjalan]: 
+        if df.at[i, "waktu_jeda"] or df.at[i, "id_paket"] not in paket.index: # jika sedang dijeda atau paket sudah dihapus, tidak dihitung
             continue
-        batas = batas_latihan(df.loc[i], paket.loc[df.at[i, "id_paket"]])
-        if batas and datetime.now() >= batas:
+        batas = batas_latihan(df.loc[i], paket.loc[df.at[i, "id_paket"]]) # n
+        if batas and datetime.now() >= batas: # jika waktu habis, selesaikan otomatis
             ts.selesaikan(df, i, True, batas.strftime(ts.FORMAT_DETIK))
             jumlah += 1
-    if jumlah:
+    if jumlah: # kalau ada latihan yang diselesaikan otomatis, simpan perubahan ke file
         db.simpan(ts.F, df)
     return jumlah
 
@@ -90,7 +90,7 @@ def tampilkan_peta(daftar, jawaban, diperiksa, ada_periksa):
 
 def kerjakan_latihan(id_pengerjaan):
     while True:
-        df = ts.muat()
+        df = ts.muat() # ts = tryout_siswa
         i = df.index[df["id_pengerjaan"] == id_pengerjaan][0]
         r = df.loc[i]
         if r["status"] != "berjalan":

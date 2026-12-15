@@ -20,7 +20,7 @@ MASA_KODE_MENIT = 5
 FORMAT_DETIK = "%Y-%m-%d %H:%M:%S"
 
 
-def sekarang():
+def sekarang(): # kembalikan waktu sekarang dalam format detik
     return datetime.now().strftime(FORMAT_DETIK)
 
 
@@ -40,7 +40,7 @@ def kedaluwarsa_baru():
     return (datetime.now() + timedelta(minutes=MASA_KODE_MENIT)).strftime(FORMAT_DETIK)
 
 
-def kode_berlaku(sesi):
+def kode_berlaku(sesi): # kode masih berlaku dan sesi aktif
     return sesi["status"] == "aktif" and sesi["kedaluwarsa"] > sekarang()
 
 
@@ -55,10 +55,10 @@ def sisa_waktu(sesi):
 def cari_sesi_dari_kode(kode):
     """Sesi aktif dengan kode yang masih berlaku, atau None."""
     sesi = muat_sesi()
-    cocok = sesi[sesi["kode"].str.upper() == kode.strip().upper()]
-    if cocok.empty or not kode_berlaku(cocok.iloc[0]):
+    cocok = sesi[sesi["kode"].str.upper() == kode.strip().upper()] # cocokkan kode tanpa peduli huruf besar/kecil
+    if cocok.empty or not kode_berlaku(cocok.iloc[0]): # kode tidak berlaku atau sesi sudah ditutup
         return None
-    return cocok.iloc[0]
+    return cocok.iloc[0] 
 
 
 def catat_kehadiran(id_sesi, id_siswa, perangkat):
@@ -66,7 +66,7 @@ def catat_kehadiran(id_sesi, id_siswa, perangkat):
     kehadiran = muat_kehadiran()
     sudah = (kehadiran["id_sesi"] == id_sesi) & (kehadiran["id_siswa"] == id_siswa)
     if sudah.any():
-        return False, "Siswa sudah tercatat hadir pada sesi ini."
+        return False, "Siswa sudah tercatat hadir pada sesi ini." #waktu input id siswa di absen manual, jika sudah tercatat hadir maka tidak bisa diinput lagi
     baris = {"id_kehadiran": db.id_berikut(kehadiran, "id_kehadiran", "H", 4),
              "id_sesi": id_sesi, "id_siswa": id_siswa,
              "waktu_hadir": sekarang(), "perangkat": perangkat}
@@ -74,26 +74,58 @@ def catat_kehadiran(id_sesi, id_siswa, perangkat):
     return True, "Kehadiran tercatat."
 
 
+def merge_sort_kehadiran(hasil): # urutin hasil berdasarkan jumlah hadir terbanyak
+    """Urutkan rekap kehadiran dari jumlah hadir terbanyak."""
+    jumlah_hadir = hasil["Hadir"].tolist()
+
+    def urutkan(indeks):
+        if len(indeks) <= 1:
+            return indeks
+
+        tengah = len(indeks) // 2
+        kiri = urutkan(indeks[:tengah])
+        kanan = urutkan(indeks[tengah:])
+        gabungan = []
+        i = j = 0
+
+        while i < len(kiri) and j < len(kanan):
+            if jumlah_hadir[kiri[i]] >= jumlah_hadir[kanan[j]]:
+                gabungan.append(kiri[i])
+                i += 1
+            else:
+                gabungan.append(kanan[j])
+                j += 1
+
+        return gabungan + kiri[i:] + kanan[j:]
+
+    return hasil.iloc[urutkan(list(range(len(hasil))))]
+
+
 def hitung_kehadiran(kelas, mapel=""):
-    """Kehadiran 30 hari terakhir per siswa aktif di satu kelas.
-    Pembagi = jumlah sesi untuk kelas itu yang punya minimal satu kehadiran."""
+    """Kehadiran 30 hari terakhir per siswa aktif di satu kelas atau semua kelas.
+    Pembagi = jumlah sesi terpilih yang punya minimal satu kehadiran."""
     sesi, kehadiran = muat_sesi(), muat_kehadiran()
     batas = (datetime.now() - timedelta(days=30)).strftime(FORMAT_DETIK)
-    sesi = sesi[(sesi["kelas_target"] == kelas) & (sesi["dibuat"] >= batas)
-                & sesi["id_sesi"].isin(kehadiran["id_sesi"])]
+    mask_sesi = ((sesi["dibuat"] >= batas)
+                 & sesi["id_sesi"].isin(kehadiran["id_sesi"]))
+    if kelas:
+        mask_sesi &= sesi["kelas_target"] == kelas
+    sesi = sesi[mask_sesi]
     if mapel:
         sesi = sesi[sesi["mata_pelajaran"].str.lower() == mapel.lower()]
 
     siswa = pengguna.muat()
-    siswa = siswa[(siswa["peran"] == "siswa") & (siswa["status"] == "aktif")
-                  & (siswa["kelas"] == kelas)]
+    mask_siswa = (siswa["peran"] == "siswa") & (siswa["status"] == "aktif")
+    if kelas:
+        mask_siswa &= siswa["kelas"] == kelas
+    siswa = siswa[mask_siswa]
     hadir = kehadiran[kehadiran["id_sesi"].isin(sesi["id_sesi"])].groupby("id_siswa").size()
 
     hasil = siswa[["id", "nama"]].copy()
     hasil["Hadir"] = hasil["id"].map(hadir).fillna(0).astype(int)
     hasil["Sesi"] = len(sesi)
     hasil["Persen"] = [f"{h / len(sesi) * 100:.0f}%" if len(sesi) else "-" for h in hasil["Hadir"]]
-    return hasil.sort_values("Hadir", ascending=False)
+    return merge_sort_kehadiran(hasil)
 
 
 # ==========================================
@@ -205,9 +237,9 @@ def detail_sesi(id_sesi):
             print("Pilihan tidak valid!")
 
 
-def daftar_sesi(id_pengguna, peran):
+def daftar_sesi(id_pengguna, peran): # muncul setelah pilih menu 2 di menu_absensi, bisa untuk tutor dan admin
     sesi = muat_sesi()
-    if peran != "admin":
+    if peran != "admin": # tutor hanya bisa lihat sesi yang dibuatnya sendiri
         sesi = sesi[sesi["id_pembuat"] == id_pengguna]
     status = input("Filter status (aktif/ditutup, Enter = semua): ").strip().lower()
     if status:
@@ -230,10 +262,11 @@ def daftar_sesi(id_pengguna, peran):
 
 def rekap_kehadiran():
     print("\n=== REKAP KEHADIRAN SISWA (30 HARI TERAKHIR) ===")
-    kelas = util.input_kelas("Kelas (4-12): ")
+    kelas = util.input_kelas("Kelas (4-12, Enter = semua kelas): ", semua=True)
     mapel = input("Filter mata pelajaran (Enter = semua): ").strip()
     hasil = hitung_kehadiran(kelas, mapel)
-    print("(Persen = hadir dibagi jumlah sesi kelas ini yang punya minimal satu kehadiran)")
+    cakupan = f"kelas {kelas}" if kelas else "semua kelas"
+    print(f"(Persen = hadir dibagi jumlah sesi {cakupan} yang punya minimal satu kehadiran)")
     util.tampil_df(hasil, ["id", "nama", "Hadir", "Sesi", "Persen"])
 
 
@@ -246,11 +279,11 @@ def menu_absensi(id_pengguna, peran):
             detail_sesi(buat_sesi(id_pengguna))
         elif pilihan == "2":
             sesi = daftar_sesi(id_pengguna, peran)
-            if not sesi.empty:
+            if not sesi.empty: # ada sesi yang ditampilkan, minta ID untuk buka detail
                 id_sesi = input("Masukkan ID sesi (Enter = kembali): ").strip()
                 if id_sesi in set(sesi["id_sesi"]):
                     detail_sesi(id_sesi)
-                elif id_sesi:
+                elif id_sesi: # user memasukkan ID tapi tidak ada di daftar
                     print("ID tidak ada di daftar!")
         elif pilihan == "3":
             rekap_kehadiran()

@@ -31,7 +31,7 @@ FORMAT_DETIK = "%Y-%m-%d %H:%M:%S"
 # DATA DAN WAKTU
 # ==========================================
 
-def muat():
+def muat(): 
     """Pengerjaan sebagai teks murni (jangan diubah ke angka agar CSV tidak rusak)."""
     df = db.muat(F, db.KOLOM_PENGERJAAN)
     for kolom in db.KOLOM_PENGERJAAN:
